@@ -1,0 +1,64 @@
+---
+title: '受够了系统拼音，我用 AI 安装雾凇拼音'
+description: '从吐槽 Ubuntu 和 macOS 的自带拼音，到用 AI 装好 Rime 和雾凇拼音。文末附一份两个系统都能用的安装提示词。'
+pubDate: 2026-12-06
+category: '工具经验'
+tags: ['Rime', '雾凇拼音', 'macOS', 'Linux', 'Ubuntu', 'Coding Agent']
+---
+
+我平时在 Ubuntu 和 macOS 之间来回切，两边自带的中文拼音词库都让我打得很烦。明明是个平时常用的词，打完全拼还得在候选栏里翻半天，写着写着就忘了下一句要说什么。我想找一套两个系统都能用的开源输入法，最后选了 Rime 和雾凇拼音，安装交给了 Pi。
+
+## 找到 Rime，接着还得选方案
+
+我原以为找到 Rime 就能装完开打。看了文档才知道，Rime 是输入引擎，系统上要装一个前端，日常打字用的词库和规则还得看输入方案。我看重的是简体中文词库一直有人维护，平时打全拼，偶尔在一句话里夹几个英文单词，所以选了雾凇拼音。 [Rime 官网](https://rime.im/) · [雾凇拼音项目](https://github.com/iDvel/rime-ice)
+
+两台电脑用同一套方案，负责把候选框显示出来的前端各装各的。
+
+| 系统 | Rime 前端 |
+| :--- | :--- |
+| macOS | 鼠须管（Squirrel） |
+| Ubuntu | Fcitx 5 + `fcitx5-rime` |
+
+## 配置太极客，我把安装交给了 Pi
+
+文档一打开，光是候选框就得分两处改。每页几个候选写在 `default.custom.yaml`，横排和深浅配色写在 `squirrel.custom.yaml`。Ubuntu 又有 Fcitx 5 的插件、Lua 依赖和自己的用户目录。改完配置还得点「重新部署」，等 Rime 编译一遍词库。为了少翻几次候选，我先翻了好几页文档。
+
+我让 Pi 在 Mac 上装鼠须管和雾凇拼音，顺便把候选框改成横排、每页 8 个，配色跟着系统切换。Pi 用 Git 浅克隆了雾凇拼音。Homebrew 在非交互环境里卡在管理员授权，我就在 macOS 安装器里用官方的鼠须管 1.1.2 安装包完成授权，再到系统设置里添加输入法。
+
+部署完成后，日志显示 11 个方案编译成功，生成的配置里也能查到横排、8 个候选和 `native` 配色。Ubuntu 那台原本就装好了雾凇拼音，当时核对了 Fcitx 5 的用户目录，并验证了两端导出的个人词条快照可以合并。
+
+后来我通过 SSH，在 Ubuntu 26.04.1 上用临时目录重做了一遍雾凇安装。已有的测试短语文件保留了下来，Rime 编译通过，输入 `wusongpinyin` 能找到「雾凇拼音」，输入 `shi` 的第一页有 8 个候选。这轮试打通过 Rime 引擎完成，桌面菜单和候选窗还需要在图形会话里确认。 [雾凇拼音安装文档](https://github.com/iDvel/rime-ice/blob/main/others/docs/Installation.md) · [Fcitx 5 配置指南](https://fcitx-im.org/wiki/Setup_Fcitx_5)
+
+## macOS 和 Ubuntu 通用的 AI 安装提示词
+
+把整段复制给能在本机运行终端命令的 AI 助手。在哪台电脑上运行，它就按那台电脑的系统来装。授权、添加输入法和最后试打这几步，按助手给出的路径在桌面上完成。
+
+```text
+请在当前这台电脑上安装或配置 Rime + 雾凇拼音。目标是使用简体中文全拼，每页 8 个候选。macOS 额外设置横排候选和跟随系统的深浅配色。用简体中文汇报实际结果。
+
+1. 检查环境和现有配置
+   - 识别系统、版本和桌面环境，只执行匹配的分支。本提示词适用于 macOS 13 或更新版本，以及 Ubuntu 24.04 LTS 或更新版本的图形桌面。
+   - 检查 Git、输入法前端和 Rime 用户目录。macOS 默认是 ~/Library/Rime，Ubuntu 的 Fcitx 5 默认是 ~/.local/share/fcitx5/rime。如设置了 XDG_DATA_HOME，确认图形会话实际使用的目录。通过 SSH 操作时，检查目标用户是否有图形会话，别只看 SSH 终端的 DISPLAY、WAYLAND_DISPLAY 或输入法变量。无图形会话时，可以先检查软件包和配置，把启用和试打标为待完成。
+   - 保留系统自带输入法。已有雾凇拼音时直接复用。已有其他 Rime 方案或个人词库时，先说明会受影响的文件，得到我确认后再操作。先切回系统输入法，备份现有 Rime 目录并保留原数据，避免覆盖现有词库和自定义文件。
+
+2. 安装并启用对应的前端
+   - macOS：如果还没装鼠须管，有 Homebrew 时用 brew install --cask squirrel-app，也可用 https://github.com/rime/squirrel/releases/latest 提供的官方 .pkg。遇到管理员授权时，把操作交给我在系统安装器或交互终端完成。引导我到「系统设置 → 键盘 → 文字输入 → 编辑 → ＋ → 简体中文」添加鼠须管。列表里没有时提示我注销后重新登录。Git 不可用时，引导我完成 macOS 命令行开发者工具的安装。
+   - Ubuntu：用 apt 检查并补装缺少的包。Ubuntu 24.04 和 26.04 可用 sudo apt update，再运行 sudo apt install fcitx5 fcitx5-config-qt fcitx5-rime librime-plugin-lua im-config git。核对 librime 至少为 1.8.5 且 Lua 插件可用。需要 sudo 密码时，由我在交互终端输入。若桌面已在用 Fcitx 5 且输入法列表已有 Rime，跳过框架切换和添加步骤。需要切换框架时，从图形桌面运行 im-config 选择 fcitx5，再注销登录。需要添加 Rime 时，从同一桌面打开 fcitx5-configtool，搜不到时取消「仅显示当前语言」。
+   - 需要我授权、注销或点击桌面菜单时，告诉我具体操作。必须等我完成的步骤，等我确认后再继续。
+
+3. 安装雾凇拼音并应用补丁
+   - 尚未安装雾凇时，用 git clone --depth 1 获取 https://github.com/iDvel/rime-ice.git。目标目录不存在或为空时，直接克隆到 Rime 用户目录。前端已经生成文件或目录原本有配置时，先备份，再克隆到临时目录，按上游手动安装方式把配置文件复制到用户目录，跳过 .git。同名配置逐项确认后合并，保留 custom_phrase.txt、*.custom.yaml 和个人词库。确认 rime_ice.schema.yaml 直接位于用户目录中。
+   - 在 default.custom.yaml 的 patch 下设置 menu/page_size: 8，更新已有同名键。检查生效的 schema_list 和已有补丁，确保 rime_ice 在列表首位且只出现一次，保留其他可用方案的顺序和设置。
+   - 仅在 macOS，在 squirrel.custom.yaml 的 patch 下设置 style/candidate_list_layout: linear、style/color_scheme: native 和 style/color_scheme_dark: native，更新已有同名键并保留其余补丁。Ubuntu 只应用通用候选数量设置。
+
+4. 重新部署并验证
+   - macOS 切到鼠须管，从顶部输入法菜单选择「重新部署」。Ubuntu 在用户的图形桌面切到 Rime，从 Fcitx 5 菜单选择「重新部署」或 Deploy。先看日志或部署状态，再检查本次生成的 build/rime_ice.schema.yaml 是否包含 page_size: 8。macOS 同时核对 build/squirrel.yaml 的横排和配色。只通过 SSH 完成编译检查时，把桌面的部署和试打结果标为待确认。
+   - 请我在文本编辑器里按 F4（Mac 上可能要按 Fn + F4），选择「雾凇拼音」。若只有英文字母，先按 Shift 切回中文模式。输入 wusongpinyin 确认有「雾凇拼音」候选，清空当前输入后再输入 shi，检查第一页是否有 8 项。macOS 再请我切换系统浅色和深色试打。程序、配置和实际试打的结果分开汇报。
+   - 汇报安装的组件、用户目录、改动的文件、备份位置和仍需我完成的动作。Rime 用户目录本身是雾凇 Git 仓库时，提醒我可在该目录执行 git pull --ff-only 更新，再重新部署。
+```
+
+## 下一篇聊聊个人词库怎么同步
+
+两台电脑都用上雾凇拼音后，我想把一台电脑上打字积累的词也带到另一台。Rime 能导出个人词库快照，也能把另一台电脑的快照合并进来。我在 macOS 和 Ubuntu 之间各做了一次导入，核对过合并后的拼音编码和词条，两边一致。
+
+下一篇我会写怎么用 Syncthing 和 Tailscale 在两台电脑之间传快照，怎么定时触发 Rime 同步，以及怎么检查新学的词有没有到另一台。
