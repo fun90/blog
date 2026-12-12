@@ -1,0 +1,206 @@
+---
+title: '用 Liquid Glass Skill 做前端：在 Pi 里落地 WebGL2 液态玻璃交互'
+description: '在 Pi 里用 bilalgursen/liquid-glass 技能驱动 React + Tailwind v4 前端的实战用法：怎么装、怎么写提示词让 AI 用对组件，附可交互的首页与特色控件演示，以及前端 Skill 的分工。'
+pubDate: 2026-12-12
+category: 'AI 工作流'
+tags: ['Liquid Glass', 'AI Skill', 'Pi', 'React', 'Tailwind CSS', 'WebGL2']
+featured: false
+---
+
+import Callout from '../../components/mdx/Callout.astro';
+import ToolCard from '../../components/mdx/ToolCard.astro';
+import LiquidGlassFeaturesDemo from '../../components/mdx/LiquidGlassFeaturesDemo';
+import LiquidGlassHeroDemo from '../../components/mdx/LiquidGlassHeroDemo';
+import LiquidGlassHomeDemo from '../../components/mdx/LiquidGlassHomeDemo';
+
+最近我在 Pi 里用 `bilalgursen/liquid-glass` 这套 Skill，把一个多端安装向导站重做成了 React 19 + Tailwind CSS v4。
+
+用好它的关键不是调参，而是靠 Skill 规则和提示词**管住 AI 的手**——不手搓 shader、不改组件源码，把 WebGL2 真折射克制地用在控件上。
+
+点右上角「使用帮助」或切换光晕背景，直接看交互效果：
+
+<LiquidGlassHeroDemo client:only="react" />
+
+**使用 Skill 的提示词：**
+
+```text
+/skill:liquid-glass
+把顶栏右上角的「使用帮助」做成 GlassDropdownMenu，靠右对齐，展开 5 个帮助主题，最后一项前加分隔线。
+主操作按钮用 material="tinted" 的 GlassButton（品牌蓝），次要按钮用默认 clear 玻璃并保留 >= 8px 间距，让背景光晕透过玻璃产生折射。不要修改 components/liquid-glass/ 里的源码。
+```
+
+<details class="my-4 rounded-xl border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+  <summary class="cursor-pointer font-medium text-zinc-700 select-none dark:text-zinc-300">查看上面「使用帮助」按钮的核心调用源码</summary>
+
+```tsx
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu'
+
+<GlassDropdownMenu>
+  <GlassDropdownMenuTrigger>
+    <HelpIcon />
+    使用帮助
+  </GlassDropdownMenuTrigger>
+  <GlassDropdownMenuContent align="end" className="min-w-52">
+    <GlassDropdownMenuItem onSelect={() => { /* ... */ }}>
+      更新订阅配置
+    </GlassDropdownMenuItem>
+    {/* 其余菜单项... */}
+  </GlassDropdownMenuContent>
+</GlassDropdownMenu>
+```
+
+</details>
+
+<ToolCard
+  name="Liquid Glass UI"
+  description="基于 WebGL2 真折射与弹簧物理的 React 液态玻璃组件库与 AI Skill，按动词划分组件，支持无 WebGL 自动回退。"
+  url="https://github.com/bilalgursen/liquid-glass"
+  tag="开源组件 + Skill"
+  pricing="MIT 开源"
+/>
+
+## 一、它和普通 CSS 毛玻璃有什么不一样
+
+大多数毛玻璃方案靠 CSS `backdrop-filter: blur()` 糊一层背景，边缘没有折射也没有物理惯性。`liquid-glass` 用 WebGL2 实时采样背后 DOM 生成折射与边缘高光，同时自带弹簧动画与回退机制。
+
+技术栈前提很明确：需要 **React 19**、**Tailwind CSS v4** 和 `@/` 路径别名。除了 `GlassActionButton`、`GlassBadge`、`GlassSlideToConfirm` 和 `GlassCard` 这 4 个零额外依赖的组件外，其余控件依赖 `@ui-sdk/core` 与 `@ui-sdk/react`（实测项目中为 `0.1.0-beta.13`）。
+
+```bash
+# 1. 安装 Skill 给 Coding Agent 读取规则
+npx skills add bilalgursen/liquid-glass
+
+# 2. 按需安装具体玻璃组件（官方规范要求锁定 shadcn@4.24.1，按组件名替换 <item>.json，如 button、dialog、select）
+npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/button.json
+```
+
+<Callout type="warning" title="Skill 里的两条硬规则，破了效果立刻走样">
+  1. <strong>绝不重实现：</strong>不要让 AI 自己写 shader、简化引擎或手搓「类似效果」，官方常量直接决定质感，也无需额外写 WebGL 或减弱动画的兜底分支（组件已内置回退）。<br />
+  2. <strong>绝不改 <code>components/liquid-glass/</code> 源码：</strong>只通过 props、<code>className</code> 与 <code>--glass-tint</code> 定制样式；只有 <code>GlassButton</code> 等 7 个基础项从 <code>@/components/liquid-glass</code> 统一导出，<code>GlassSelect</code>、<code>GlassDialog</code> 等都要按各自文件路径引入。
+</Callout>
+
+## 二、实战效果：首页布局与 3 个代表性交互
+
+`liquid-glass` 的核心原则只有一句话：**玻璃只给控件，面板保持普通元素**。`GlassCard` 只用于压在彩色或动态背景上的小卡片，整页卡片或侧栏如果全包进玻璃，视觉重心反而会散掉。
+
+官方 `layout.md` 规范在排版上还有两条硬指标：同一行控件必须统一高度（`40px` 对应 `md`，包含 `GlassSelect` 的行统一用 `48px` 与 `lg` 按钮）；两个独立 `GlassButton` 间距不能小于 `6px`（通常用 `gap-2` 即 `8px`），否则玻璃边界会融成一块。
+
+### 1. 示例站首页：玻璃控件配普通面板
+
+下面直接用源码渲染示例站的首页结构——只有顶栏菜单和两个操作按钮用玻璃，右侧账号信息卡保持普通不透明底色；点「开始安装」可以顺带体验 `GlassDialog`、`GlassSelect` 与 `GlassTabs` 的组合弹窗：
+
+<LiquidGlassHomeDemo client:only="react" />
+
+**使用 Skill 的提示词：**
+
+```text
+/skill:liquid-glass
+用 React 19 + Tailwind v4 做首页双栏布局，背景顶部加一道收敛的冷色径向光晕。
+1. 顶栏左侧放标题，右侧放「使用帮助」GlassDropdownMenu。
+2. 左侧主区放「开始安装」（品牌蓝 tinted 的 size="lg" GlassButton）和「订阅链接」（默认 clear 的 size="lg" GlassButton）。
+3. 右侧账号信息卡片保持普通不透明深色面板（不用 GlassCard），确保信息层级清晰。
+4. 点击「开始安装」弹出 GlassDialog（method="dialog"），里面用 GlassSelect 选设备、GlassTabs（size="lg"）切换芯片，底部 Cancel 在前、solid 主按钮在后。
+```
+
+<details class="my-4 rounded-xl border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+  <summary class="cursor-pointer font-medium text-zinc-700 select-none dark:text-zinc-300">查看首页核心组合源码（按钮、下拉菜单与弹窗）</summary>
+
+```tsx
+// 1. 主次入口：主按钮用 tinted 品牌蓝，次按钮保持默认 clear 玻璃，间距 >= 8px
+<div className="flex flex-col gap-3 sm:flex-row">
+  <GlassButton size="lg" material="tinted" className="bg-[#2453ff] text-white" onClick={() => setOpen(true)}>
+    开始安装
+  </GlassButton>
+  <GlassButton size="lg">订阅链接</GlassButton>
+</div>
+
+// 2. 右侧账号信息卡：普通不透明深色面板，不用 GlassCard
+<section className="rounded-[22px] bg-[#121723] p-5 ring-1 ring-white/[0.09]">
+  {/* 账号状态与流量块 */}
+</section>
+
+// 3. 点击「开始安装」后弹出的表单：GlassDialog + GlassSelect + GlassTabs
+<GlassDialog open={open} onOpenChange={setOpen}>
+  <GlassDialogContent>
+    <GlassDialogTitle>开始安装</GlassDialogTitle>
+    <form method="dialog" className="flex flex-col gap-4">
+      <GlassSelect label="安装到哪台设备" className="w-full" value={platform} onValueChange={setPlatform} options={PLATFORMS} />
+      <GlassTabs aria-label="Mac 芯片" size="lg" className="w-full" options={CHIPS} value={chip} onValueChange={setChip} />
+      <GlassDialogFooter>
+        <GlassDialogClose>取消</GlassDialogClose>
+        <GlassDialogClose type="submit" value="start" variant="solid">开始安装</GlassDialogClose>
+      </GlassDialogFooter>
+    </form>
+  </GlassDialogContent>
+</GlassDialog>
+```
+
+</details>
+
+### 2. 三个有代表性的特色效果
+
+除了首页按钮和弹窗，这套组件库在交互细节上最有辨识度的是下面三类控件——`GlassTabs` 的弹簧透镜、`GlassButtonGroup` 共用一整块玻璃，以及 `GlassPopover` 直接从按钮本体变形长出卡片：
+
+<LiquidGlassFeaturesDemo client:only="react" />
+
+**使用 Skill 的提示词：**
+
+```text
+/skill:liquid-glass
+按下面三种交互场景分别选用组件，整行控件统一 48px（lg）高度，不改组件库文件：
+1. 架构切换：用 GlassTabs 实现选中透镜随弹簧轨迹平滑滑动。
+2. 帧控制工具栏：用 GlassButtonGroup 包裹上一帧、播放/暂停、分隔线和下一帧（子项用 GlassButtonGroupItem，不嵌套 GlassButton），给播放/暂停按钮加 reveal 文字，悬停时展开。
+3. 轻提醒：用 GlassPopover 实现「注意事项」按钮，点击后按钮本体直接变形展开成卡片，保留页面可操作性并放「知道了」关闭按钮。
+```
+
+<details class="my-4 rounded-xl border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+  <summary class="cursor-pointer font-medium text-zinc-700 select-none dark:text-zinc-300">查看上面三个特色交互的核心源码</summary>
+
+```tsx
+// 1. GlassTabs：选中透镜沿弹簧轨迹滑动
+<GlassTabs aria-label="架构选择" size="lg" options={ARCH_OPTIONS} value={arch} onValueChange={setArch} />
+
+// 2. GlassButtonGroup：组内子项用 GlassButtonGroupItem（不嵌套 GlassButton），reveal 支持悬停展开文字
+<GlassButtonGroup aria-label="演示帧控制" size="lg" className="bg-[#232a3b] text-white">
+  <GlassButtonGroupItem aria-label="上一帧" onClick={prev}><PrevIcon /></GlassButtonGroupItem>
+  <GlassButtonGroupItem aria-label="暂停" reveal="暂停" onClick={toggle}><PlayIcon /></GlassButtonGroupItem>
+  <GlassButtonGroupSeparator />
+  <GlassButtonGroupItem aria-label="下一帧" onClick={next}><NextIcon /></GlassButtonGroupItem>
+</GlassButtonGroup>
+
+// 3. GlassPopover：触发按钮直接变形展开为悬浮说明卡
+<GlassPopover>
+  <GlassPopoverTrigger aria-label="注意事项" className="text-rose-300!">
+    <AlertIcon /> 注意事项
+  </GlassPopoverTrigger>
+  <GlassPopoverContent>
+    <GlassPopoverTitle>注意事项</GlassPopoverTitle>
+    <GlassPopoverDescription>卡片直接从按钮本体长出来。</GlassPopoverDescription>
+    <GlassPopoverClose variant="solid">知道了</GlassPopoverClose>
+  </GlassPopoverContent>
+</GlassPopover>
+```
+
+</details>
+
+## 三、Skill 分工：别指望一个技能管完整个前端
+
+这次折腾期间，我一度在环境里装了 10 个前端设计类 Skill，结果 AI 写代码时规则互相打架。清理掉冲突项后，留下来协同最顺手的其实只有三个角色（`web-design-guidelines` 来自 Vercel，`impeccable` 来自 `pbakaus/impeccable`）：
+
+| Skill | 职责边界 | 它不管什么 | 使用方式 |
+| :--- | :--- | :--- | :--- |
+| `liquid-glass` | 控件选型、材质规则、行高与间距约束 | 不管整页信息架构与响应式排版 | 常驻项目 `.agents/skills/` |
+| `web-design-guidelines` | 代码层 UI 规范审查（溢出、交互、可访问性） | 不管页面好不好看、视觉层次 | 常驻，改完跑一轮审查 |
+| `impeccable` | 整页布局失衡、排版拥挤时的系统性重排（`critique` / `layout`） | 不负责具体 WebGL 控件 API | 临时装到项目里重排完即卸，并清理本地缓存目录 |
+
+<Callout type="info" title="临时使用 impeccable 的额外提醒">
+  <code>pbakaus/impeccable</code> 首次运行会下载可执行二进制到 <code>~/.impeccable/</code>，且审查报告存在上传到其托管服务的风险。如非纯公开页面，建议不要登录账号或改用纯本地截图审查；卸载时除了 <code>npx skills remove</code>，还要顺手清理项目下的 <code>.impeccable/</code> 与全局 <code>~/.impeccable/</code>。
+</Callout>
+
+## 小结
+
+如果你的项目已经是 **React 19 + Tailwind CSS v4**，想快速落地有真实折射和物理回弹的交互控件，`bilalgursen/liquid-glass` 很省心——装好 Skill 后，在提示词里写清「用哪个控件、哪块保留普通面板、不要改组件源码」，再配合 `web-design-guidelines` 把关页面细节就能稳稳出效果。
